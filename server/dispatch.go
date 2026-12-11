@@ -149,12 +149,24 @@ func (c *conn) tCreate(ctx context.Context, m *p9.TcreateFcall) p9.Message {
 	return &p9.RcreateFcall{Qid: nf.Qid(), Iounit: 0}
 }
 
+// rreadOverhead is the size of an Rread message without its data:
+// size[4] type[1] tag[2] count[4].
+const rreadOverhead = 4 + 1 + 2 + 4
+
 func (c *conn) tRead(ctx context.Context, m *p9.TreadFcall) p9.Message {
 	of, ok := c.getFid(m.Fid)
 	if !ok {
 		return errUnknownFid()
 	}
-	buf := make([]byte, m.Count)
+	// Clamp the count so that the reply fits in msize: it is never
+	// allowed to be larger, and without the clamp a single Tread with
+	// a huge count would make the server allocate that much.
+	var limit uint32
+	if msize := c.msize.Load(); msize > rreadOverhead {
+		limit = msize - rreadOverhead
+	}
+	count := min(m.Count, limit)
+	buf := make([]byte, count)
 	n, err := of.get().Read(ctx, int64(m.Offset), buf)
 	if err != nil && err != io.EOF {
 		return errReply(err)

@@ -49,6 +49,13 @@ type File interface {
 	// Close's error is reported to the client as an Rerror in reply
 	// to whichever of Tclunk or Tremove triggered it — but the fid is
 	// released either way; a failing Close never leaves it dangling.
+	//
+	// Close is also called for every fid still held when the
+	// connection ends (after its in-flight requests have returned) and
+	// when a Tversion resets the session, so a backend can rely on it
+	// to release per-fid state such as remove-on-close or an exclusive
+	// open even when the client never clunks. Errors in those cases are
+	// dropped. Close is called once per fid.
 	Close() error
 }
 

@@ -44,6 +44,11 @@ type conn struct {
 	fids     map[p9.Fid]*openFile
 	inflight map[p9.Tag]context.CancelFunc
 
+	// handlers counts dispatched requests that haven't finished, so
+	// teardown can wait for them before closing the fids they may
+	// still be using.
+	handlers sync.WaitGroup
+
 	// sem bounds how many requests dispatchOne runs into srv.FS at
 	// once; nil when Server.MaxConcurrentRequests == 0 (unlimited).
 	// Tflush is exempt from it — see dispatchOne.
@@ -99,6 +104,9 @@ func (c *conn) writeReply(tag p9.Tag, reply p9.Message) error {
 // must be the first message, per spec), then a loop that dispatches
 // every subsequent request to its own goroutine so that a slow
 // request cannot block others and so Tflush has something to cancel.
+//
+// When the connection ends, for any reason, serve tears it down before
+// returning: see teardown.
 func (c *conn) serve() error {
 	raw, err := p9.ReadMessage(c.rwc, c.msize.Load())
 	if err != nil {
@@ -116,6 +124,7 @@ func (c *conn) serve() error {
 		return err
 	}
 
+	defer c.teardown()
 	for {
 		raw, err := p9.ReadMessage(c.rwc, c.msize.Load())
 		if err != nil {
@@ -129,7 +138,45 @@ func (c *conn) serve() error {
 		c.mu.Lock()
 		c.inflight[tag] = cancel
 		c.mu.Unlock()
-		go c.dispatchOne(ctx, tag, msg, cancel)
+		c.handlers.Add(1)
+		go func() {
+			defer c.handlers.Done()
+			c.dispatchOne(ctx, tag, msg, cancel)
+		}()
+	}
+}
+
+// teardown releases everything a finished connection still holds, as
+// if the client had clunked every fid: it cancels every in-flight
+// request, waits for their handlers to return (so no handler is still
+// using a File, or about to add a fid, when it is closed), then calls
+// Close on every remaining fid's File. Without this a backend never
+// learns that a dropped client's fids are gone, so per-fid state such
+// as remove-on-close or an exclusive open would be held forever.
+//
+// Close errors are dropped: there is no client left to report them to.
+// A backend that ignores ctx and never returns keeps teardown waiting,
+// so serve does not return until it does.
+func (c *conn) teardown() {
+	c.mu.Lock()
+	for _, cancel := range c.inflight {
+		cancel()
+	}
+	c.mu.Unlock()
+
+	c.handlers.Wait()
+
+	c.mu.Lock()
+	fids := c.fids
+	c.fids = make(map[p9.Fid]*openFile)
+	c.mu.Unlock()
+	closeFids(fids)
+}
+
+// closeFids calls Close on every File in fids, dropping errors.
+func closeFids(fids map[p9.Fid]*openFile) {
+	for _, of := range fids {
+		_ = of.get().Close()
 	}
 }
 
@@ -184,12 +231,23 @@ func (c *conn) handle(ctx context.Context, tag p9.Tag, msg p9.Message, cancel co
 	_ = c.writeReply(tag, reply)
 }
 
-// tVersion resets the connection's fid table, per spec, and
-// negotiates msize and the protocol version.
+// tVersion resets the connection, per spec, and negotiates msize and
+// the protocol version. A reset aborts every outstanding request
+// (their contexts are cancelled) and clunks every fid: each one's
+// File is closed, as on Tclunk. A Tversion that arrives while other
+// requests are still running does not wait for them, so a backend's
+// Close can run while an aborted request on the same File is
+// finishing; clients normally send Tversion only before any other
+// request, when nothing is in flight.
 func (c *conn) tVersion(m *p9.TversionFcall) p9.Message {
 	c.mu.Lock()
+	fids := c.fids
 	c.fids = make(map[p9.Fid]*openFile)
+	for _, cancel := range c.inflight {
+		cancel()
+	}
 	c.mu.Unlock()
+	closeFids(fids)
 
 	msize := min(m.Msize, c.srv.maxMsize())
 	c.msize.Store(msize)
