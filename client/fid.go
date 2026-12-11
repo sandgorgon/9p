@@ -45,13 +45,69 @@ func (f *Fid) WalkContext(ctx context.Context, names ...string) (*Fid, error) {
 			return nil, err
 		}
 		if len(rw.Wqid) < len(batch) {
+			walked, name := names[:i+len(rw.Wqid)], batch[len(rw.Wqid)]
+			var err error = &walkError{name: name}
+			if f.c.unix.Load() {
+				if reason := f.walkReason(ctx, walked, name); reason != nil {
+					err = reason
+				}
+			}
 			f.c.clunkQuiet(newfid)
-			return nil, &walkError{name: batch[len(rw.Wqid)]}
+			return nil, err
 		}
 		cur = newfid
 	}
 	return &Fid{c: f.c, fid: newfid}, nil
 }
+
+// walkReason finds out why a walk stopped short at name. 9P says why
+// only when a walk's first name fails (an Rerror); a later name just
+// ends the walk short. So this walks from f again through walked, the
+// names that worked, then tries name alone, which the server answers
+// with an Rerror. It returns that Rerror if it carries an errno, and
+// nil if it tells nothing more: no errno, the walk to name's directory
+// failed this time, or name has appeared in the meantime. Only worth
+// it on 9P2000.u, where an Rerror carries an errno.
+//
+// It starts from f rather than from where the short walk left off:
+// walk(5) leaves newfid untouched by a walk that stops short, but some
+// servers (9p's own server among them) move it to where the walk
+// stopped.
+func (f *Fid) walkReason(ctx context.Context, walked []string, name string) error {
+	parent := f.c.allocFid()
+	from := f.fid
+	for i := 0; i == 0 || i < len(walked); i += p9.MaxWElem {
+		batch := walked[i:min(i+p9.MaxWElem, len(walked))]
+		rw, err := f.walkBatch(ctx, from, parent, batch)
+		if err == nil && len(rw.Wqid) < len(batch) {
+			err = errShort
+		}
+		if err != nil {
+			if from == parent || err == errShort {
+				f.c.clunkQuiet(parent)
+			}
+			return nil
+		}
+		from = parent
+	}
+	defer f.c.clunkQuiet(parent)
+	child := f.c.allocFid()
+	rw, err := f.walkBatch(ctx, parent, child, []string{name})
+	if err == nil {
+		if len(rw.Wqid) == 1 {
+			f.c.clunkQuiet(child)
+		}
+		return nil
+	}
+	var rerr *p9.RerrorFcall
+	if errors.As(err, &rerr) && rerr.Errno != 0 {
+		return err
+	}
+	return nil
+}
+
+// errShort marks a walk in walkReason that stopped short.
+var errShort = errors.New("short walk")
 
 func (f *Fid) walkBatch(ctx context.Context, from, to p9.Fid, names []string) (*p9.RwalkFcall, error) {
 	reply, err := f.c.rpc(ctx, &p9.TwalkFcall{Fid: from, Newfid: to, Wname: names})
@@ -224,7 +280,9 @@ func (f *Fid) ClunkContext(ctx context.Context) error {
 // walkError reports a walk that stopped short: the server walked the
 // names before name but not name itself, which 9P reports with a short
 // Rwalk rather than an Rerror. It matches ENOENT (fs.ErrNotExist), as
-// an Rerror for the same failure would on a 9P2000.u connection.
+// an Rerror for the same failure would on a 9P2000.u connection. On a
+// 9P2000.u connection it is used only when walkReason cannot learn the
+// real reason; on plain 9P2000 it is always used.
 type walkError struct{ name string }
 
 func (e *walkError) Error() string { return fmt.Sprintf("client: walk: %q not found", e.name) }
