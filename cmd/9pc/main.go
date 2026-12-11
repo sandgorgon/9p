@@ -15,6 +15,7 @@ import (
 )
 
 func main() {
+	flag.Usage = printUsage
 	net := flag.String("net", "tcp", "dial network (e.g. tcp, unix)")
 	addr := flag.String("addr", "localhost:5640", "server address (path when -net unix)")
 	uname := flag.String("uname", "glenda", "attach user name")
@@ -64,14 +65,22 @@ func main() {
 }
 
 func usage() {
+	printUsage()
+	os.Exit(2)
+}
+
+func printUsage() {
 	fmt.Fprint(os.Stderr, `usage: 9pc [-net tcp|unix] [-addr host:port|path] [-uname name] [-aname tree] <command> ...
 
-  9pc ls <path>
-  9pc cat <path>
-  9pc get <remote> <local>
-  9pc put <local> <remote>
+Commands:
+  9pc ls <path>             list a directory
+  9pc cat <path>            print a file
+  9pc get <remote> <local>  copy a file from the server
+  9pc put <local> <remote>  copy a file to the server, replacing it
+
+Flags:
 `)
-	os.Exit(2)
+	flag.PrintDefaults()
 }
 
 func fatalf(format string, args ...any) {
