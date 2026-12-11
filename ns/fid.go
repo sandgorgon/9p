@@ -67,8 +67,9 @@ type clientFile struct {
 	path []string    // relative to the attach root; nil = root itself
 	st   p9.Stat
 
-	mu   sync.Mutex   // guards open, for Read's lazy directory open
+	mu   sync.Mutex   // guards open, for Read's lazy directory open, and snap
 	open *client.File // non-nil once Open/Create has succeeded; always wraps fid itself, never a second independent fid — see Close
+	snap []p9.Stat    // a directory's entries, listed by a read at offset 0
 }
 
 // Clone implements server.Cloner: a cloned fid gets its own remote fid
@@ -174,10 +175,33 @@ func (f *clientFile) Read(ctx context.Context, offset int64, p []byte) (int, err
 	if err != nil {
 		return 0, err
 	}
+	if f.st.Qid.IsDir() {
+		return f.readDir(ctx, of, offset, p)
+	}
 	if _, err := of.Seek(offset, io.SeekStart); err != nil {
 		return 0, err
 	}
 	return of.Read(p)
+}
+
+// readDir serves a directory read. The remote server's entries are in
+// the version the client connection negotiated, which need not be the
+// reader's (9sh may dial a server with 9P2000.u and serve its namespace
+// to a plain 9P2000 client, or the other way round), so they are not
+// passed through as bytes: a read at offset 0 lists the directory
+// afresh, decoded by the client, and every read encodes that snapshot
+// in the reader's version.
+func (f *clientFile) readDir(ctx context.Context, of *client.File, offset int64, p []byte) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if offset == 0 || f.snap == nil {
+		entries, err := of.ReadDirContext(ctx)
+		if err != nil {
+			return 0, err
+		}
+		f.snap = entries
+	}
+	return server.MarshalDirVersion(f.snap, offset, p, server.UnixFromContext(ctx))
 }
 
 // readable returns f's open handle, opening a directory OREAD on first
