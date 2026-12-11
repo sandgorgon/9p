@@ -4,10 +4,11 @@
 // marshaling/unmarshaling to and from the wire format; connection
 // handling and RPC dispatch live in the client and server packages.
 //
-// The 9P2000.u extension (VersionU) is also supported, for its
-// symlink support (DMSYMLINK/QTSYMLINK and Stat's Extension field)
-// and numeric Uid/Gid/Muid (Stat's Nuid/Ngid/Nmuid) — not the rest
-// of .u (special/device files, remapped errno numbers) or .L.
+// The 9P2000.u extension (VersionU) is also supported: symlinks
+// (DMSYMLINK/QTSYMLINK, Stat's and Tcreate's Extension field), numeric
+// ids (Stat's Nuid/Ngid/Nmuid, Tattach's and Tauth's NUname) and the
+// errno in Rerror (with Linux numbering on the wire; see ErrnoToWire).
+// Special and device files are not, nor is 9P2000.L.
 package p9
 
 const (
@@ -32,6 +33,10 @@ const (
 	// single Twalk message.
 	MaxWElem = 16
 )
+
+// NoUid is the 9P2000.u numeric id that means "none" (or "unknown"),
+// for Tattach's and Tauth's NUname and Stat's Nuid, Ngid and Nmuid.
+const NoUid = ^uint32(0)
 
 // NoTag marks a message with no associated tag. It is only ever used
 // on the first Tversion of a connection.

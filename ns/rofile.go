@@ -2,13 +2,13 @@ package ns
 
 import (
 	"context"
-	"errors"
+	"syscall"
 
 	p9 "github.com/sandgorgon/9p"
 	"github.com/sandgorgon/9p/server"
 )
 
-var errReadOnly = errors.New("ns: read-only bind")
+var errReadOnly = &nsError{"ns: read-only bind", syscall.EROFS}
 
 // roFile wraps a server.File so nothing reachable through it can be
 // changed: every child Walk hands back is wrapped too, opening for
