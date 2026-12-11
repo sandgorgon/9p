@@ -8,6 +8,21 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-10
+
+### Fixed
+
+- `ns`: a directory read through a remote fid (`FromFid`) passed the
+  remote server's bytes through, encoded in the version of the
+  client's connection, so a reader on the other version (a 9P2000.u
+  client of a namespace whose remote was dialed with plain 9P2000, or
+  the reverse, or an in-process `ReadDirEntries`) failed with "message
+  truncated" or "trailing bytes after message". The listing is now
+  decoded by the client and encoded for the reader.
+- `client`: the error for a walk that stops part-way (`client: walk:
+  "x" not found`, from a short Rwalk) now matches `fs.ErrNotExist`,
+  as a 9P2000.u Rerror for a missing first name already does.
+
 ## [0.12.0] - 2026-12-10
 
 ### Added
