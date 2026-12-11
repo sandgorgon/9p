@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"sort"
@@ -119,7 +118,7 @@ func (f *nsFile) Walk(ctx context.Context, name string) (server.File, error) {
 		return &nsFile{ns: f.ns, real: got, dev: l.dev()}, nil
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("ns: %s: no such file", name)
+		lastErr = noSuchFile(name)
 	}
 	return nil, lastErr
 }

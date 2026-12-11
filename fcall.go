@@ -208,6 +208,11 @@ type TauthFcall struct {
 	Afid  Fid
 	Uname string
 	Aname string
+
+	// NUname is 9P2000.u only: present on the wire only when the
+	// connection negotiated VersionU. It is the user's numeric id, or
+	// NoUid for none.
+	NUname uint32
 }
 
 func (m *TauthFcall) MsgType() FcallType { return Tauth }
@@ -215,11 +220,17 @@ func (m *TauthFcall) marshalBody(e *encoder) {
 	e.uint32(uint32(m.Afid))
 	e.string(m.Uname)
 	e.string(m.Aname)
+	if e.unix {
+		e.uint32(m.NUname)
+	}
 }
 func (m *TauthFcall) unmarshalBody(d *decoder) {
 	m.Afid = Fid(d.uint32())
 	m.Uname = d.string()
 	m.Aname = d.string()
+	if d.unix {
+		m.NUname = d.uint32()
+	}
 }
 
 type RauthFcall struct {
@@ -235,6 +246,11 @@ type TattachFcall struct {
 	Afid  Fid
 	Uname string
 	Aname string
+
+	// NUname is 9P2000.u only: present on the wire only when the
+	// connection negotiated VersionU. It is the user's numeric id, or
+	// NoUid for none.
+	NUname uint32
 }
 
 func (m *TattachFcall) MsgType() FcallType { return Tattach }
@@ -243,12 +259,18 @@ func (m *TattachFcall) marshalBody(e *encoder) {
 	e.uint32(uint32(m.Afid))
 	e.string(m.Uname)
 	e.string(m.Aname)
+	if e.unix {
+		e.uint32(m.NUname)
+	}
 }
 func (m *TattachFcall) unmarshalBody(d *decoder) {
 	m.Fid = Fid(d.uint32())
 	m.Afid = Fid(d.uint32())
 	m.Uname = d.string()
 	m.Aname = d.string()
+	if d.unix {
+		m.NUname = d.uint32()
+	}
 }
 
 type RattachFcall struct {

@@ -19,7 +19,7 @@ func (c *Client) Attach(uname, aname string) (*Fid, error) {
 
 func (c *Client) AttachContext(ctx context.Context, uname, aname string) (*Fid, error) {
 	fid := c.allocFid()
-	reply, err := c.rpc(ctx, &p9.TattachFcall{Fid: fid, Afid: p9.NoFid, Uname: uname, Aname: aname})
+	reply, err := c.rpc(ctx, &p9.TattachFcall{Fid: fid, Afid: p9.NoFid, Uname: uname, Aname: aname, NUname: p9.NoUid})
 	if err != nil {
 		return nil, err
 	}

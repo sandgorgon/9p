@@ -26,7 +26,7 @@ go get github.com/sandgorgon/9p
 
 | Package                | What it is |
 |-------------------------|------------|
-| `p9`                    | Wire encoding: message types, `Marshal`/`Unmarshal`, `Qid`, `Stat`, `Mode`. No I/O policy. Optionally speaks 9P2000.u (`VersionU`) for symlinks. |
+| `p9`                    | Wire encoding: message types, `Marshal`/`Unmarshal`, `Qid`, `Stat`, `Mode`. No I/O policy. Optionally speaks 9P2000.u (`VersionU`) for symlinks, numeric ids and errno. |
 | `p9/client`             | A 9P2000 client: dial or wrap a connection, `Attach`, `Walk`, `Open`, and a `File` implementing `io.Reader`/`Writer`/`ReaderAt`/`WriterAt`/`Seeker`/`Closer`. `WithUnixExtensions()` opts into 9P2000.u and `Symlink`. |
 | `p9/server`             | A 9P2000 server: given a small `FileSystem`/`File` backend interface, handles wire encoding, fid bookkeeping, walk batching, and `Tflush` cancellation. A backend opts into symlink support via the optional `SymlinkFile` interface. |
 | `p9/listen`             | The Unix-domain socket listener the 9-family servers share: mode 0600, a same-user check on every connection (SO_PEERCRED on Linux), stale-socket recovery, and the peer's uid passed to the backend through `server.Server.ConnContext`. |
@@ -114,6 +114,24 @@ work. `..` is not supported while still inside the bind tree itself
 (different bound trees can disagree about what "up" means); inside a
 bound filesystem it is that filesystem's own business.
 
+## Errno (9P2000.u)
+
+On a 9P2000.u connection an error reply carries a numeric errno next
+to its message. A backend's error that wraps a `syscall.Errno` (as an
+`*os.PathError` does) sends it; the client's error prints the same
+message as ever and also matches it:
+
+```go
+_, err := c.Create("/lock", 0o644, p9.OWRITE)
+if errors.Is(err, fs.ErrExist) {
+	// somebody else holds the lock
+}
+```
+
+On the wire the numbers are Linux's on every OS, as the 9P2000.u spec
+and the Linux kernel's client expect; `p9.ErrnoToWire` and
+`p9.ErrnoFromWire` translate. Plain 9P2000 errors are strings only.
+
 ## Symlinks (9P2000.u)
 
 Plain 9P2000 has no concept of a symlink. Support for one is an
@@ -147,9 +165,8 @@ created under it; nothing else about it needs to change.
 - No authentication: `Tauth` always fails with "authentication not
   required," and the client always attaches with `NOFID`. Servers
   that require an auth handshake before attach aren't supported.
-- 9P2000.u support is limited to symlinks and the numeric uid/gid/muid
-  fields on `Stat` — no other `.u` features (special/device files,
-  remapped errno numbers) or the separate `.L` (Linux-specific)
+- 9P2000.u support covers symlinks, numeric ids and errno — not
+  special/device files, nor the separate `.L` (Linux-specific)
   extension.
 - `Tflush` cancellation reaches a backend's `context.Context`
   parameters, but `memfs`/`dirfs` don't check them mid-operation
