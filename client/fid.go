@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"syscall"
 
 	p9 "github.com/sandgorgon/9p"
 )
@@ -45,7 +46,7 @@ func (f *Fid) WalkContext(ctx context.Context, names ...string) (*Fid, error) {
 		}
 		if len(rw.Wqid) < len(batch) {
 			f.c.clunkQuiet(newfid)
-			return nil, fmt.Errorf("client: walk: %q not found", batch[len(rw.Wqid)])
+			return nil, &walkError{name: batch[len(rw.Wqid)]}
 		}
 		cur = newfid
 	}
@@ -219,3 +220,12 @@ func (f *Fid) ClunkContext(ctx context.Context) error {
 	_, err := f.c.rpc(ctx, &p9.TclunkFcall{Fid: f.fid})
 	return err
 }
+
+// walkError reports a walk that stopped short: the server walked the
+// names before name but not name itself, which 9P reports with a short
+// Rwalk rather than an Rerror. It matches ENOENT (fs.ErrNotExist), as
+// an Rerror for the same failure would on a 9P2000.u connection.
+type walkError struct{ name string }
+
+func (e *walkError) Error() string { return fmt.Sprintf("client: walk: %q not found", e.name) }
+func (e *walkError) Unwrap() error { return syscall.ENOENT }

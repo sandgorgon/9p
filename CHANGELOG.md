@@ -17,6 +17,9 @@ once a first tagged release is cut.
   the reverse, or an in-process `ReadDirEntries`) failed with "message
   truncated" or "trailing bytes after message". The listing is now
   decoded by the client and encoded for the reader.
+- `client`: the error for a walk that stops part-way (`client: walk:
+  "x" not found`, from a short Rwalk) now matches `fs.ErrNotExist`,
+  as a 9P2000.u Rerror for a missing first name already does.
 
 ## [0.12.0] - 2026-12-10
 
