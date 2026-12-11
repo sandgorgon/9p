@@ -8,6 +8,20 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+### Fixed
+
+- `client`: a walk that stops part-way (a short Rwalk, which 9P sends
+  with no reason) was always "not found", even when the name it
+  stopped at was refused for another reason, such as permission
+  denied. On a 9P2000.u connection the client now walks again to the
+  name and tries it alone, and returns the server's error for it, with
+  its errno: `errors.Is(err, fs.ErrPermission)` works for a name deep
+  in a path as it already did for the first. It costs two or three
+  more requests, only when a walk fails. If the server's error has no
+  errno, the walk still fails with the same "not found" error as
+  before, which matches `fs.ErrNotExist`. Plain 9P2000 connections are
+  unchanged.
+
 ## [0.12.1] - 2026-12-10
 
 ### Fixed
