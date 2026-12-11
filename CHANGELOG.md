@@ -21,6 +21,13 @@ once a first tagged release is cut.
   errno, the walk still fails with the same "not found" error as
   before, which matches `fs.ErrNotExist`. Plain 9P2000 connections are
   unchanged.
+- `server`: a walk that stopped short bound newfid to the last file it
+  reached, where walk(5) says newfid is unaffected. With newfid equal
+  to fid, that moved the client's own fid partway down the path. Only
+  a walk of every name binds newfid now. 9p's client always clunks
+  newfid after a short walk, so it works with either behaviour; a
+  client that follows walk(5) no longer has a fid moved under it or
+  bound without its knowledge.
 
 ## [0.12.1] - 2026-12-10
 
