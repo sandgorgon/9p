@@ -72,11 +72,12 @@ func (c *conn) tFlush(m *p9.TflushFcall) p9.Message {
 	return &p9.RflushFcall{}
 }
 
-// tWalk walks each element of m.Wname in turn from m.Fid, per spec:
+// tWalk walks each element of m.Wname in turn from m.Fid, per walk(5):
 // if the very first element fails to resolve, the whole call fails
-// with Rerror and m.Fid is left untouched; if a later element fails,
-// the walk stops there and succeeds with fewer qids than requested,
-// repositioning m.Newfid at the last element reached.
+// with Rerror; if a later element fails, the walk stops there and
+// replies with the qids of the elements it did walk. Only a walk of
+// every element binds m.Newfid; a walk that stops short leaves both
+// fids as they were, even when Newfid is Fid.
 func (c *conn) tWalk(ctx context.Context, m *p9.TwalkFcall) p9.Message {
 	of, ok := c.getFid(m.Fid)
 	if !ok {
@@ -108,7 +109,9 @@ func (c *conn) tWalk(ctx context.Context, m *p9.TwalkFcall) p9.Message {
 		cur = next
 		qids = append(qids, cur.Qid())
 	}
-	c.putFid(m.Newfid, &openFile{file: cur})
+	if len(qids) == len(m.Wname) {
+		c.putFid(m.Newfid, &openFile{file: cur})
+	}
 	return &p9.RwalkFcall{Wqid: qids}
 }
 
