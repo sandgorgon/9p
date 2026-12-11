@@ -8,6 +8,34 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+### Added
+
+- `listen` package: `listen.Unix(path)` listens on a Unix-domain socket
+  only the same user can connect to (the socket is chmod 0600, and on
+  Linux each connection's peer uid is checked with SO_PEERCRED). It
+  removes a stale socket left by a crashed server, refuses to take over
+  a live one or to remove a path that is not a socket, and checks the
+  107-byte path limit (`CheckUnixPath`). `listen.ConnContext` plugs into
+  `server.Server.ConnContext`, and `listen.PeerUID(ctx)` gives a backend
+  the peer's uid. Moved from 9sh's `remote.ListenUnix` so every
+  9-family server shares one implementation.
+
+### Fixed
+
+- `server`: a connection that ends now closes every fid it still held,
+  as if the client had clunked them, after cancelling and waiting for
+  its in-flight requests. Before, the fid table was dropped and
+  `File.Close` never ran, so a client that crashed or disconnected left
+  backend per-fid state (remove-on-close, exclusive opens, open
+  handles) behind forever.
+- `server`: a Tversion that resets the session now closes every fid
+  and cancels outstanding requests, per the spec. Before, it dropped
+  the fid table without closing anything.
+- `server`: a Tread's count is clamped so the reply fits in the
+  negotiated msize. Before, the server allocated whatever the client
+  asked for, so one Tread with a count of 0xFFFFFFFF made it allocate
+  4 GiB.
+
 ## [0.10.0] - 2026-10-07
 
 ### Added
