@@ -8,6 +8,8 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-10
+
 ### Added
 
 - 9P2000.u errors carry an errno. `RerrorFcall.Errno` is sent and
