@@ -38,7 +38,14 @@ for line in section:
         out.append(line)
 
 notes = "\n".join(out).strip() + "\n"
+repo = "sandgorgon/9p"
+# A relative link in the CHANGELOG (docs/GUIDE.md) means a file in the
+# repository; on a release page it has to say which version's.
+notes = re.sub(
+    r"\]\((?!https?:|#|mailto:)([^)]+)\)",
+    lambda m: f"](https://github.com/{repo}/blob/{tag}/{m.group(1)})",
+    notes,
+)
 if prev:
-    repo = "sandgorgon/9p"
     notes += f"\n**Full Changelog**: https://github.com/{repo}/compare/{prev}...{tag}\n"
 sys.stdout.write(notes)
