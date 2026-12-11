@@ -119,6 +119,18 @@ locally first.
   messages short and free of anything sensitive (local paths,
   internal state).
 
+## Documentation
+
+- A change people will notice belongs in the docs as well as the
+  CHANGELOG: the [guide](docs/GUIDE.md) for something a newcomer
+  meets, the [reference](docs/REFERENCE.md) for a rule or detail, and
+  the doc comments either way.
+- The guide's server is [`examples/hellofs`](examples/hellofs), so its
+  test keeps the guide's code working. Update both together.
+- The "The 9 family" section of the README is the same in every
+  9-family repository, between `9-family:start` and `9-family:end`
+  markers. Change it in all of them at once.
+
 ## Reporting issues
 
 Open a GitHub issue with what you expected, what happened instead,

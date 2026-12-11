@@ -8,6 +8,28 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-11
+
+### Added
+
+- Documentation for newcomers and for people building on 9p: a
+  [guide](docs/GUIDE.md) (9P in five ideas, `9ps` and `9pc`, a client
+  and a small server in Go, Unix sockets, namespaces) and a
+  [reference](docs/REFERENCE.md) (packages, protocol coverage,
+  9P2000.u and its compatibility, walks, fids, errors, cancellation,
+  `listen`, `ns`, the tools' flags).
+- `examples/hellofs`, the guide's worked example: a read-only
+  directory holding one file, with a test.
+- `9ps` and `9pc` binaries for Linux and macOS (amd64 and arm64) on
+  each release, and release notes taken from this CHANGELOG.
+
+### Changed
+
+- `9pc -h` lists its commands as well as its flags.
+- The README is titled 9p, names packages by import path, says what
+  9P2000.u adds (symlinks, numeric ids and errnos, not only symlinks),
+  links the new docs, and describes the rest of the 9 family.
+
 ## [0.12.2] - 2026-12-10
 
 ### Fixed

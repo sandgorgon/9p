@@ -1,4 +1,4 @@
-# p9
+# 9p
 
 [![CI](https://github.com/sandgorgon/9p/actions/workflows/ci.yml/badge.svg)](https://github.com/sandgorgon/9p/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/sandgorgon/9p)](https://github.com/sandgorgon/9p/releases/latest)
@@ -14,27 +14,56 @@
 
 A pure-Go implementation of the Plan 9 filesystem protocol, **9P2000**
 (the original 1992 spec), with no dependencies beyond the standard
-library. Symlinks are also supported as an opt-in **9P2000.u**
-extension — see [Symlinks (9P2000.u)](#symlinks-9p2000u) below; the
-`.L` (Linux-specific) extension isn't implemented.
+library: a client, a server for your own file tree, a Plan 9 style
+namespace, and two small command-line tools. The opt-in **9P2000.u**
+extension adds symlinks, numeric user ids and errno numbers in
+errors; the `.L` (Linux-specific) extension isn't implemented.
 
 ```
 go get github.com/sandgorgon/9p
 ```
 
+The root package is named `p9` (a Go package name can't start with a
+digit): `import p9 "github.com/sandgorgon/9p"`.
+
+## Documentation
+
+- **New to 9P?** The [guide](docs/GUIDE.md) explains the protocol in
+  five ideas, tries it with `9ps` and `9pc`, and writes a client and a
+  small server in Go.
+- **Building on it?** The [reference](docs/REFERENCE.md) covers each
+  package's rules: 9P2000.u, walks, fids, errors, cancellation,
+  `listen`, `ns`, and the tools' flags.
+- The API: [pkg.go.dev](https://pkg.go.dev/github.com/sandgorgon/9p).
+- Changes: [CHANGELOG.md](CHANGELOG.md). Contributing:
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Packages
+
+Import paths start with `github.com/sandgorgon/9p`.
 
 | Package                | What it is |
 |-------------------------|------------|
-| `p9`                    | Wire encoding: message types, `Marshal`/`Unmarshal`, `Qid`, `Stat`, `Mode`. No I/O policy. Optionally speaks 9P2000.u (`VersionU`) for symlinks, numeric ids and errno. |
-| `p9/client`             | A 9P2000 client: dial or wrap a connection, `Attach`, `Walk`, `Open`, and a `File` implementing `io.Reader`/`Writer`/`ReaderAt`/`WriterAt`/`Seeker`/`Closer`. `WithUnixExtensions()` opts into 9P2000.u and `Symlink`. |
-| `p9/server`             | A 9P2000 server: given a small `FileSystem`/`File` backend interface, handles wire encoding, fid bookkeeping, walk batching, and `Tflush` cancellation. A backend opts into symlink support via the optional `SymlinkFile` interface. |
-| `p9/listen`             | The Unix-domain socket listener the 9-family servers share: mode 0600, a same-user check on every connection (SO_PEERCRED on Linux), stale-socket recovery, and the peer's uid passed to the backend through `server.Server.ConnContext`. |
-| `p9/ns`                 | A Plan 9 style namespace: a bind tree (`BindFS`, `BindPath`, `Unbind`) with before/after/replace union directories, read-only binds, and `Clone` for a private copy. A `Namespace` is itself a `server.FileSystem`, so a service can serve its own namespace and graft other 9P services into it with `FromFid`. See [Namespaces](#namespaces). |
-| `p9/examples/memfs`     | An in-memory `server.FileSystem` — a demo backend and the server package's own test fixture. Implements `SymlinkFile`. |
-| `p9/examples/dirfs`     | A `server.FileSystem` that exports a real local directory tree, with every path resolved through an `os.Root` so it can't escape the configured root even via a symlink. Implements `SymlinkFile`. |
-| `p9/cmd/9ps`            | Serves a directory (or an empty in-memory filesystem with `-mem`) over TCP. |
-| `p9/cmd/9pc`            | A bare CLI client: `ls`, `cat`, `get`, `put`. |
+| `9p` (package `p9`)     | Wire encoding: message types, `Marshal`/`Unmarshal`, `Qid`, `Stat`, `Mode`. No I/O policy. Optionally speaks 9P2000.u (`VersionU`) for symlinks, numeric ids and errno. |
+| `9p/client`             | A 9P2000 client: dial or wrap a connection, `Attach`, `Walk`, `Open`, and a `File` implementing `io.Reader`/`Writer`/`ReaderAt`/`WriterAt`/`Seeker`/`Closer`. `WithUnixExtensions()` opts into 9P2000.u and `Symlink`. |
+| `9p/server`             | A 9P2000 server: given a small `FileSystem`/`File` backend interface, handles wire encoding, fid bookkeeping, walk batching, and `Tflush` cancellation. A backend opts into symlink support via the optional `SymlinkFile` interface. |
+| `9p/listen`             | The Unix-domain socket listener the 9-family servers share: mode 0600, a same-user check on every connection (SO_PEERCRED on Linux), stale-socket recovery, and the peer's uid passed to the backend through `server.Server.ConnContext`. |
+| `9p/ns`                 | A Plan 9 style namespace: a bind tree (`BindFS`, `BindPath`, `Unbind`) with before/after/replace union directories, read-only binds, and `Clone` for a private copy. A `Namespace` is itself a `server.FileSystem`, so a service can serve its own namespace and graft other 9P services into it with `FromFid`. See [Namespaces](#namespaces). |
+| `9p/examples/hellofs`   | The [guide](docs/GUIDE.md)'s worked example: a read-only directory holding one file. |
+| `9p/examples/memfs`     | An in-memory `server.FileSystem` — a demo backend and the server package's own test fixture. Implements `SymlinkFile`. |
+| `9p/examples/dirfs`     | A `server.FileSystem` that exports a real local directory tree, with every path resolved through an `os.Root` so it can't escape the configured root even via a symlink. Implements `SymlinkFile`. |
+| `9p/cmd/9ps`            | Serves a directory (or an empty in-memory filesystem with `-mem`) over TCP. |
+| `9p/cmd/9pc`            | A bare CLI client: `ls`, `cat`, `get`, `put`. |
+
+## Install the tools
+
+```
+go install github.com/sandgorgon/9p/cmd/9ps@latest
+go install github.com/sandgorgon/9p/cmd/9pc@latest
+```
+
+or download them from the [latest release](https://github.com/sandgorgon/9p/releases/latest),
+built for Linux and macOS on amd64 and arm64.
 
 ## Quick start
 
@@ -175,6 +204,33 @@ created under it; nothing else about it needs to change.
 - `dirfs`'s `Qid.Path` is a hash of the absolute file path, not a
   real inode number, so it isn't stable across a rename performed
   outside the server.
+
+<!-- 9-family:start (the same text is in every 9-family README; edit all of them together) -->
+## The 9 family
+
+This repository is one of a set of programs and libraries that bring
+Plan 9's ideas (everything is a file, a per-process namespace built
+with `bind`, and the 9P protocol between programs and machines) to an
+ordinary Linux or macOS terminal. Each one is useful alone.
+
+| Repository | What it is |
+|---|---|
+| [9sh](https://github.com/sandgorgon/9sh) | A login shell with a per-process namespace and the kyu scripting language. The others meet in its namespace. **Start here.** |
+| [9mux](https://github.com/sandgorgon/9mux) | A terminal multiplexer whose panes can also browse a 9P server: files, 9sh's jobs, its history. |
+| [9ed](https://github.com/sandgorgon/9ed) | A text editor that shows a file as cards (functions, sections) and reads and writes through 9sh's namespace. |
+| [9vcs](https://github.com/sandgorgon/9vcs) | Version control for a small team, built on 9P, with no hosting platform. |
+| [9ramfs](https://github.com/sandgorgon/9ramfs) | An in-memory 9P file server: scratch space to bind into 9sh or share with another machine. |
+| [9p](https://github.com/sandgorgon/9p) | The Go library for the 9P protocol that all of them use (client, server, namespaces), plus the small `9pc` and `9ps` tools. |
+| [9auth](https://github.com/sandgorgon/9auth) | The Go library for the identity and peer trust they share for mutual TLS between machines. |
+| [tui](https://github.com/sandgorgon/tui) | The Go terminal-UI library that 9sh, 9mux and 9ed are drawn with. |
+
+**Getting started:** install 9sh first and read its
+[guide](https://github.com/sandgorgon/9sh/blob/master/docs/guide.md),
+then add the others as you need them. Use the latest release of each:
+they talk to each other over 9P, and not every mix of old and new
+releases works together (9vcs v0.2, for example, needs 9sh v0.24.0 or
+later to find a repository through 9sh's namespace).
+<!-- 9-family:end -->
 
 ## Testing
 
