@@ -8,6 +8,32 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-10
+
+### Added
+
+- 9P2000.u errors carry an errno. `RerrorFcall.Errno` is sent and
+  read on 9P2000.u connections, in Linux numbering whatever the OS
+  (`p9.ErrnoToWire`/`ErrnoFromWire` translate; ENOTEMPTY is 39 on the
+  wire, 66 on macOS). A server sends the errno that a backend's error
+  wraps (any `syscall.Errno` found with `errors.As`, such as
+  `*fs.PathError`'s), and an unknown fid is EBADF. A client's
+  `*RerrorFcall` still prints the server's message, and now also
+  unwraps to the errno, so `errors.Is(err, fs.ErrExist)` works. A
+  relayed `*RerrorFcall` keeps its errno. Plain 9P2000 is unchanged.
+- `TattachFcall.NUname` and `TauthFcall.NUname`, the 9P2000.u numeric
+  user id; the client sends `p9.NoUid` (none), and the server ignores
+  it.
+- `ns`: a name no layer has is ENOENT and a read-only bind is EROFS,
+  with the same messages as before.
+
+### Changed
+
+- **The 9P2000.u wire format of Rerror, Tattach and Tauth**, which now
+  have the fields the 9P2000.u spec gives them. A 9P2000.u peer on
+  v0.11.0 or older cannot talk 9P2000.u to one on this version; plain
+  9P2000 connections are not affected.
+
 ## [0.11.0] - 2026-12-10
 
 ### Added

@@ -106,6 +106,9 @@ func TestMessageRoundTripUnix(t *testing.T) {
 		{"Tcreate-plain-still-works", 5, &TcreateFcall{Fid: 1, Name: "file", Perm: 0644, Mode: ORDWR}},
 		{"Rstat-symlink", 10, &RstatFcall{Stat: unixStat}},
 		{"Twstat-symlink", 11, &TwstatFcall{Fid: 1, Stat: unixStat}},
+		{"Rerror-errno", 12, &RerrorFcall{Ename: "file does not exist", Errno: 2}},
+		{"Tattach-nuname", 13, &TattachFcall{Fid: 1, Afid: NoFid, Uname: "u", Aname: "", NUname: 1000}},
+		{"Tauth-nuname", 14, &TauthFcall{Afid: 2, Uname: "u", Aname: "a", NUname: NoUid}},
 	}
 
 	for _, c := range cases {
@@ -218,5 +221,42 @@ func sampleStat(name string, t QidType, perm Mode) Stat {
 		Uid:    "glenda",
 		Gid:    "glenda",
 		Muid:   "glenda",
+	}
+}
+
+// TestUnixFieldsOnTheWire pins the 9P2000.u-only fields of Rerror,
+// Tattach and Tauth: each adds exactly its 4 bytes at the end of the
+// message on a 9P2000.u connection, and nothing on plain 9P2000.
+func TestUnixFieldsOnTheWire(t *testing.T) {
+	for _, m := range []Message{
+		&RerrorFcall{Ename: "no", Errno: 2},
+		&TattachFcall{Fid: 1, Afid: NoFid, Uname: "u", Aname: "a", NUname: 7},
+		&TauthFcall{Afid: 1, Uname: "u", Aname: "a", NUname: 7},
+	} {
+		plain, unix := Marshal(1, m), MarshalVersion(1, m, true)
+		if len(unix) != len(plain)+4 || string(unix[4:len(plain)]) != string(plain[4:]) {
+			t.Errorf("%v: 9P2000.u form %x is not the plain form %x plus 4 bytes", m.MsgType(), unix, plain)
+		}
+		if got := unix[len(unix)-4:]; got[0] != 2 && got[0] != 7 || got[1] != 0 || got[2] != 0 || got[3] != 0 {
+			t.Errorf("%v: trailing field %x, want the value little-endian", m.MsgType(), got)
+		}
+		_, back, err := Unmarshal(plain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch b := back.(type) {
+		case *RerrorFcall:
+			if b.Errno != 0 {
+				t.Errorf("Rerror errno %d leaked onto plain 9P2000", b.Errno)
+			}
+		case *TattachFcall:
+			if b.NUname != 0 {
+				t.Errorf("Tattach n_uname %d leaked onto plain 9P2000", b.NUname)
+			}
+		case *TauthFcall:
+			if b.NUname != 0 {
+				t.Errorf("Tauth n_uname %d leaked onto plain 9P2000", b.NUname)
+			}
+		}
 	}
 }

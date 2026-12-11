@@ -181,7 +181,7 @@ func (ns *Namespace) resolve(ctx context.Context, path string) (Resolution, *lay
 			return res, l, nil
 		}
 		if lastErr == nil {
-			lastErr = fmt.Errorf("ns: %s: no such file", name)
+			lastErr = noSuchFile(name)
 		}
 		return res, nil, fmt.Errorf("ns: %s: %w", res.Path, lastErr)
 	}

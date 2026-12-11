@@ -5,19 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"syscall"
 
 	p9 "github.com/sandgorgon/9p"
 )
 
+// errReply reports a backend's error: its message, and on a 9P2000.u
+// connection the errno it wraps (see p9.ErrorFcall).
 func errReply(err error) *p9.RerrorFcall {
-	if re, ok := err.(*p9.RerrorFcall); ok {
-		return re
-	}
-	return &p9.RerrorFcall{Ename: err.Error()}
+	return p9.ErrorFcall(err)
 }
 
 func errUnknownFid() *p9.RerrorFcall {
-	return &p9.RerrorFcall{Ename: "unknown fid"}
+	return &p9.RerrorFcall{Ename: "unknown fid", Errno: p9.ErrnoToWire(syscall.EBADF)}
 }
 
 func (c *conn) dispatch(ctx context.Context, msg p9.Message) p9.Message {
