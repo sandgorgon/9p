@@ -8,6 +8,8 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-10
+
 ### Fixed
 
 - `client`: a walk that stops part-way (a short Rwalk, which 9P sends
