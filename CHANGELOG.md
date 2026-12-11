@@ -8,6 +8,8 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-10
+
 ### Fixed
 
 - `ns`: a directory read through a remote fid (`FromFid`) passed the
