@@ -8,6 +8,8 @@ once a first tagged release is cut.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-11
+
 ### Added
 
 - Documentation for newcomers and for people building on 9p: a
